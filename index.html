@@ -1,0 +1,911 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>マクロ計算ツール</title>
+  <style>
+    :root{
+      --bg:#f6f7fb;
+      --card:#ffffff;
+      --text:#121826;
+      --muted:#6b7280;
+      --accent:#287a5f; /* theme color */
+      --border:#e5e7eb;
+      --shadow: 0 10px 30px rgba(17,24,39,.06);
+      --warn:#b45309;
+    }
+    *{box-sizing:border-box}
+    body{
+      margin:0;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, "Hiragino Kaku Gothic ProN", "Noto Sans JP", "Yu Gothic", Arial, sans-serif;
+      background:var(--bg);
+      color:var(--text);
+    }
+    .container{max-width:960px;margin:0 auto;padding:28px 18px}
+    .card{
+      background:var(--card);
+      border:1px solid var(--border);
+      border-radius:18px;
+      padding:26px;
+      box-shadow: var(--shadow);
+    }
+    h1{margin:0 0 6px 0;font-size:28px}
+    .step{margin-top:10px}
+    .hidden{display:none}
+    h2{margin:0 0 10px 0;font-size:18px}
+    h3{margin:0 0 10px 0;font-size:16px}
+
+    .choices{display:flex;flex-direction:column;gap:12px;margin-top:12px}
+    .choice{
+      text-align:left;
+      padding:14px 16px;
+      border:1px solid var(--border);
+      border-radius:12px;
+      background:#fff;
+      font-weight:750;
+      cursor:pointer;
+      transition: transform .04s ease, box-shadow .08s ease, border-color .08s ease;
+    }
+    .choice:active{transform: translateY(1px)}
+    .choice small{display:block;margin-top:4px;font-weight:600;color:var(--muted)}
+    .choice.selected{border-color:var(--accent);box-shadow:0 0 0 3px rgba(40,122,95,.14)}
+
+    .grid2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+    .grid3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px}
+    @media (max-width: 760px){
+      .grid2,.grid3{grid-template-columns:1fr}
+      h1{font-size:24px}
+    }
+
+    .field{margin-top:14px}
+    label{display:block;font-weight:750;margin-bottom:6px}
+    .help{color:var(--muted);font-weight:600;font-size:12px;line-height:1.6;margin-top:6px}
+
+    input[type="number"], input[type="text"], input[type="email"], select{
+      width:100%;
+      padding:10px 12px;
+      border:1px solid var(--border);
+      border-radius:10px;
+      font-size:14px;
+      background:#fff;
+    }
+
+    .seg{display:flex;gap:10px}
+    .seg-btn{
+      flex:1;
+      padding:10px 12px;
+      border:1px solid var(--border);
+      border-radius:10px;
+      background:#fff;
+      cursor:pointer;
+      font-weight:800;
+      transition: box-shadow .08s ease, border-color .08s ease;
+    }
+    .seg-btn.selected{border-color:var(--accent);box-shadow:0 0 0 3px rgba(40,122,95,.14)}
+
+    .nav{display:flex;justify-content:space-between;gap:12px;margin-top:18px}
+    .btn{
+      padding:12px 16px;
+      border-radius:12px;
+      border:1px solid var(--accent);
+      background:var(--accent);
+      color:#fff;
+      font-weight:850;
+      cursor:pointer;
+      width:100%;
+    }
+    .btn.secondary{border:1px solid var(--border);background:#fff;color:var(--text);font-weight:800}
+    .btn:disabled{opacity:.55;cursor:not-allowed}
+
+    .results{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:14px}
+    @media (max-width: 760px){ .results{grid-template-columns:1fr} }
+
+    .resultBox{border:1px solid var(--border);border-radius:14px;padding:14px;background:#fff}
+    .resultBox .label{color:var(--muted);font-weight:750}
+    .resultBox .value{font-size:28px;font-weight:900;margin-top:4px}
+
+    hr.soft{border:none;border-top:1px solid var(--border);margin:18px 0}
+
+    .checkbox{display:flex;gap:10px;align-items:flex-start;margin-top:12px;color:var(--muted);font-weight:650;line-height:1.5}
+    .note{color:var(--muted);margin-top:10px;line-height:1.6}
+
+    .inline-row{display:flex;justify-content:space-between;align-items:baseline;gap:10px}
+    .pill{
+      display:inline-flex;
+      gap:6px;
+      align-items:center;
+      padding:6px 10px;
+      border:1px solid var(--border);
+      border-radius:999px;
+      color:var(--muted);
+      font-weight:750;
+      font-size:12px;
+      background:#fff;
+      white-space:nowrap;
+    }
+    .kpi{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+    .warn{color:var(--warn);font-weight:800;font-size:12px;line-height:1.6;margin-top:10px}
+    .linklike{
+      border:none;background:transparent;color:var(--accent);
+      font-weight:800;padding:0;cursor:pointer;
+      text-decoration:underline;text-underline-offset:3px;
+    }
+    dialog{
+      width:min(760px, 94vw);
+      border:1px solid var(--border);
+      border-radius:16px;
+      padding:16px;
+      box-shadow: var(--shadow);
+    }
+    dialog::backdrop{background: rgba(17,24,39,.45)}
+    .dialog-head{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:8px}
+    .dialog-title{font-weight:900}
+    .icon-btn{
+      border:1px solid var(--border);
+      background:#fff;
+      border-radius:10px;
+      padding:8px 10px;
+      cursor:pointer;
+      font-weight:900;
+    }
+    .small{font-size:12px;color:var(--muted);line-height:1.6}
+    .center{
+      display:flex;flex-direction:column;align-items:center;justify-content:center;
+      min-height:260px; gap:10px;
+    }
+    .spinner{
+      width:44px;height:44px;border-radius:50%;
+      border:4px solid rgba(40,122,95,.18);
+      border-top-color: var(--accent);
+      animation: spin 1s linear infinite;
+    }
+    @keyframes spin{to{transform:rotate(360deg)}}
+
+    /* PDF download via print */
+    @media print{
+      body{background:#fff}
+      .container{padding:0}
+      .card{border:none;box-shadow:none}
+      .no-print{display:none !important}
+    }
+  </style>
+</head>
+
+<body>
+  <div class="container">
+    <main class="card">
+      <!-- STEP 1 -->
+      <section class="step" data-step="1">
+        <h2>目的を選択してください</h2>
+        <div class="choices">
+          <button class="choice" type="button" data-goal="perform">
+            パフォーマンスを向上させたい（維持）
+            <small>体重を大きく変えずに、コンディションを整えたい</small>
+          </button>
+          <button class="choice" type="button" data-goal="gain">
+            筋肉を増やしたい（増量）
+            <small>体重を増やしながら筋肉量を増やしたい</small>
+          </button>
+          <button class="choice" type="button" data-goal="lose">
+            体脂肪を減らしたい（減量）
+            <small>体重を落としながら筋肉量を維持したい</small>
+          </button>
+        </div>
+      </section>
+
+      <!-- STEP 2 -->
+      <section class="step hidden" data-step="2">
+        <h2>基本情報</h2>
+
+        <div class="grid2">
+          <div class="field">
+            <label>性別</label>
+            <div class="seg" role="group" aria-label="性別">
+              <button class="seg-btn" type="button" data-sex="female">女性</button>
+              <button class="seg-btn" type="button" data-sex="male">男性</button>
+            </div>
+          </div>
+
+          <div class="field">
+            <label>年齢</label>
+            <input id="age" type="number" min="14" max="80" step="1" value="35" />
+            <div class="help">14〜80歳</div>
+          </div>
+        </div>
+
+        <div class="grid2">
+          <div class="field">
+            <label>身長（cm）</label>
+            <input id="height" type="number" min="120" max="230" step="1" value="170" />
+          </div>
+          <div class="field">
+            <label>体重（kg）</label>
+            <input id="weight" type="number" min="30" max="250" step="0.1" value="70.0" />
+          </div>
+        </div>
+
+        <div class="field">
+          <div class="inline-row">
+            <label style="margin:0">体組成が分かる人向け（任意）</label>
+            <span class="pill">未入力でもOK</span>
+          </div>
+
+          <div class="grid2">
+            <div class="field">
+              <label>筋肉量（kg）</label>
+              <input id="muscleKg" type="number" min="0" max="120" step="0.1" placeholder="例：32.5" />
+              <div class="help">InBody等の「骨格筋量」などを想定（任意）</div>
+            </div>
+            <div class="field">
+              <label>脂肪量（kg）</label>
+              <input id="fatKg" type="number" min="0" max="150" step="0.1" placeholder="例：18.2" />
+              <div class="help">InBody等の「体脂肪量」（任意）</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="nav">
+          <button class="btn secondary" type="button" data-back>戻る</button>
+          <button class="btn" type="button" data-next>次へ</button>
+        </div>
+      </section>
+
+      <!-- STEP 3 -->
+      <section class="step hidden" data-step="3">
+        <div class="inline-row">
+          <h2 style="margin:0">活動レベルを選んでください</h2>
+          <button class="linklike" type="button" id="openActivityHelp">説明</button>
+        </div>
+
+        <div class="choices">
+          <button class="choice" type="button" data-activity="light">低い</button>
+          <button class="choice" type="button" data-activity="moderate">普通</button>
+          <button class="choice" type="button" data-activity="very">高い</button>
+          <button class="choice" type="button" data-activity="extra">非常に高い</button>
+        </div>
+
+        <div class="nav">
+          <button class="btn secondary" type="button" data-back>戻る</button>
+          <button class="btn" type="button" data-next id="toGoalStep" disabled>次へ</button>
+        </div>
+      </section>
+
+      <!-- STEP 4 -->
+      <section class="step hidden" data-step="4">
+        <h2>目標体重と期間</h2>
+
+        <div class="grid2">
+          <div class="field">
+            <label>目標体重（kg）</label>
+            <input id="goalWeight" type="number" min="30" max="250" step="0.1" placeholder="例：65.0" />
+          </div>
+
+          <div class="field">
+            <label>期間</label>
+            <div class="grid2">
+              <input id="durationVal" type="number" min="1" max="365" step="1" value="12" />
+              <select id="durationUnit">
+                <option value="weeks" selected>週間</option>
+                <option value="months">か月</option>
+              </select>
+            </div>
+            <div class="help">目標達成までの期間。</div>
+            <div class="help">
+              急ぎすぎると、減量は筋肉が落ちやすく、増量は脂肪が増えすぎやすい。<br/>
+              目安：減量は体重の<strong>最大1%/週</strong>まで。増量は<strong>0.5kg/月</strong>くらいから。
+            </div>
+          </div>
+        </div>
+
+        <div class="kpi">
+          <span class="pill" id="deltaPill">体重変化：—</span>
+          <span class="pill" id="ratePill">1週間あたり：—</span>
+        </div>
+
+        <div class="warn" id="rateWarn" style="display:none"></div>
+
+        <div class="nav">
+          <button class="btn secondary" type="button" data-back>戻る</button>
+          <button class="btn" type="button" id="calcBtn" disabled>計算する</button>
+        </div>
+      </section>
+
+      <!-- STEP 5 (loading) -->
+      <section class="step hidden" data-step="5">
+        <div class="center">
+          <div class="spinner" aria-hidden="true"></div>
+          <h2 style="margin:0">目標にあったカロリーとPFCを計算中</h2>
+          <p class="note" style="margin:0">少し待ってください</p>
+        </div>
+      </section>
+
+      <!-- STEP 6 (lead capture) -->
+      <section class="step hidden" data-step="6">
+        <h2>結果を表示する前に入力してください</h2>
+        <p class="note">計算結果に合わせた調整方法をメールで送ります。</p>
+
+        <form id="leadForm" novalidate>
+          <div class="grid2">
+            <div class="field">
+              <label>名</label>
+              <input id="firstName" type="text" autocomplete="given-name" required />
+            </div>
+            <div class="field">
+              <label>姓</label>
+              <input id="lastName" type="text" autocomplete="family-name" required />
+            </div>
+          </div>
+
+          <div class="field">
+            <label>メールアドレス</label>
+            <input id="email" type="email" autocomplete="email" inputmode="email" required />
+          </div>
+
+          <label class="checkbox">
+            <input id="consent" type="checkbox" required />
+            メールの受信に同意します
+          </label>
+
+          <button class="btn" type="submit" id="leadSubmitBtn">送信して結果を見る</button>
+          <p class="note" id="formMsg"></p>
+        </form>
+
+        <div class="nav">
+          <button class="btn secondary" type="button" data-back>戻る</button>
+          <button class="btn secondary" type="button" id="restart6">最初から</button>
+        </div>
+      </section>
+
+      <!-- STEP 7 (results) -->
+      <section class="step hidden" data-step="7">
+        <div class="inline-row">
+          <h2 style="margin:0">あなたの目標摂取量（PFC）</h2>
+          <button class="btn secondary no-print" type="button" id="pdfBtn">PDFをダウンロード</button>
+        </div>
+
+        <div class="results">
+          <div class="resultBox">
+            <div class="label">目標カロリー</div>
+            <div class="value"><span id="calOut">0</span> kcal</div>
+          </div>
+
+          <div class="resultBox">
+            <div class="label">タンパク質</div>
+            <div class="value"><span id="pOut">0</span> g</div>
+          </div>
+
+          <div class="resultBox">
+            <div class="label">脂質</div>
+            <div class="value"><span id="fOut">0</span> g</div>
+          </div>
+
+          <div class="resultBox">
+            <div class="label">炭水化物</div>
+            <div class="value"><span id="cOut">0</span> g</div>
+          </div>
+        </div>
+
+        <p class="note">
+          炭水化物と脂質の配分は入れ替え可能。自分の好みとトレーニングのパフォーマンスを基準に調整
+        </p>
+
+        <div class="kpi">
+          <span class="pill" id="bwPill">体重：0 kg</span>
+          <span class="pill" id="bfPill">体脂肪率：—</span>
+          <span class="pill" id="tdeePill">維持カロリー：—</span>
+          <span class="pill" id="reqAdjPill">必要な日次差：—</span>
+        </div>
+
+        <div class="warn" id="calWarn" style="display:none"></div>
+
+        <div class="nav no-print">
+          <button class="btn secondary" type="button" id="restart">最初から</button>
+        </div>
+
+        <p class="small" style="margin-top:12px">
+          注意：本ツールは推定モデルです。体重推移（7日平均）を見ながら、最終的には±100〜200kcal単位で微調整するのが現実的です。
+        </p>
+      </section>
+
+      <!-- Activity dialog -->
+      <dialog id="activityDialog" aria-label="活動レベルの説明">
+        <div class="dialog-head">
+          <div class="dialog-title">活動レベルの説明</div>
+          <button class="icon-btn" id="closeActivityHelp" type="button">閉じる</button>
+        </div>
+        <div class="small">
+          <p style="margin:0 0 10px 0">
+            活動レベルは「運動（筋トレ含む）＋日常の歩行・仕事での動き」の合計です。
+            迷う場合はまず「普通」を選び、体重の7日平均の変化で微調整してください。
+          </p>
+          <ul style="margin:0;padding-left:18px">
+            <li><b>低い</b>：座り仕事中心、運動は週1〜3回程度</li>
+            <li><b>普通</b>：週3〜5回の運動、日常でもそこそこ動く</li>
+            <li><b>高い</b>：週6〜7回の運動、活動量が高い</li>
+            <li><b>非常に高い</b>：肉体労働＋運動、または1日2回トレーニング</li>
+          </ul>
+        </div>
+      </dialog>
+
+    </main>
+  </div>
+
+  <script>
+    // =========================
+    // 設定
+    // =========================
+    const KCAL_PER_KG = 7700;
+
+    /**
+     * Brevoへ登録するための「サーバー側エンドポイント」を設定してください。
+     * フロントにBrevo APIキーを直書きしないでください（漏洩します）。
+     * 例：Cloudflare Workers / サーバー / Apps Script など。
+     */
+    const BREVO_PROXY_ENDPOINT_URL = "PASTE_YOUR_SECURE_ENDPOINT_URL";
+
+    // =========================
+    // 状態
+    // =========================
+    const state = {
+      goal: null,            // perform | gain | lose
+      sex: "male",           // male | female
+      age: 35,
+      heightCm: 170,
+      weightKg: 70.0,
+      muscleKg: null,        // optional
+      fatKg: null,           // optional
+      activity: null,        // light | moderate | very | extra
+      goalWeightKg: null,
+      durationDays: 84,
+      lastResult: null,      // {calories,tdee,protein,fat,carbs,requiredDailyDelta,bfPct,ppk}
+    };
+
+    // =========================
+    // DOM
+    // =========================
+    const steps = [...document.querySelectorAll(".step")];
+
+    const ageEl = document.getElementById("age");
+    const heightEl = document.getElementById("height");
+    const weightEl = document.getElementById("weight");
+    const muscleEl = document.getElementById("muscleKg");
+    const fatEl = document.getElementById("fatKg");
+
+    const goalWeightEl = document.getElementById("goalWeight");
+    const durationValEl = document.getElementById("durationVal");
+    const durationUnitEl = document.getElementById("durationUnit");
+
+    const toGoalStepBtn = document.getElementById("toGoalStep");
+    const calcBtn = document.getElementById("calcBtn");
+    const restartBtn = document.getElementById("restart");
+    const restart6Btn = document.getElementById("restart6");
+
+    const deltaPill = document.getElementById("deltaPill");
+    const ratePill = document.getElementById("ratePill");
+    const rateWarn = document.getElementById("rateWarn");
+
+    const calOut = document.getElementById("calOut");
+    const pOut = document.getElementById("pOut");
+    const fOut = document.getElementById("fOut");
+    const cOut = document.getElementById("cOut");
+
+    const bwPill = document.getElementById("bwPill");
+    const bfPill = document.getElementById("bfPill");
+    const tdeePill = document.getElementById("tdeePill");
+    const reqAdjPill = document.getElementById("reqAdjPill");
+    const calWarn = document.getElementById("calWarn");
+
+    const pdfBtn = document.getElementById("pdfBtn");
+
+    // Activity dialog
+    const activityDialog = document.getElementById("activityDialog");
+    document.getElementById("openActivityHelp").addEventListener("click", () => activityDialog.showModal());
+    document.getElementById("closeActivityHelp").addEventListener("click", () => activityDialog.close());
+
+    // =========================
+    // UI helpers
+    // =========================
+    function showStep(n){
+      steps.forEach(s => s.classList.add("hidden"));
+      const el = document.querySelector(`.step[data-step="${n}"]`);
+      if(el) el.classList.remove("hidden");
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
+    function selectButtons(selector, matchFn){
+      document.querySelectorAll(selector).forEach(btn => btn.classList.toggle("selected", matchFn(btn)));
+    }
+
+    // Back/Next
+    document.querySelectorAll("[data-next]").forEach(b => b.addEventListener("click", () => {
+      const current = Number(document.querySelector(".step:not(.hidden)")?.dataset.step || "1");
+      showStep(current + 1);
+    }));
+    document.querySelectorAll("[data-back]").forEach(b => b.addEventListener("click", () => {
+      const current = Number(document.querySelector(".step:not(.hidden)")?.dataset.step || "1");
+      showStep(Math.max(1, current - 1));
+    }));
+
+    // =========================
+    // 入力反映
+    // =========================
+    ageEl.addEventListener("input", () => state.age = clampInt(ageEl.value, 14, 80, 35));
+    heightEl.addEventListener("input", () => state.heightCm = clampInt(heightEl.value, 120, 230, 170));
+    weightEl.addEventListener("input", () => state.weightKg = clampFloat(weightEl.value, 30, 250, 70.0));
+
+    muscleEl.addEventListener("input", () => {
+      const v = muscleEl.value.trim();
+      state.muscleKg = v === "" ? null : clampFloat(v, 0, 120, null);
+    });
+    fatEl.addEventListener("input", () => {
+      const v = fatEl.value.trim();
+      state.fatKg = v === "" ? null : clampFloat(v, 0, 150, null);
+    });
+
+    goalWeightEl.addEventListener("input", () => {
+      const v = goalWeightEl.value.trim();
+      state.goalWeightKg = v === "" ? null : clampFloat(v, 30, 250, null);
+      refreshGoalPreview();
+      refreshCalcButtonState();
+    });
+
+    durationValEl.addEventListener("input", () => {
+      refreshGoalPreview();
+      refreshCalcButtonState();
+    });
+    durationUnitEl.addEventListener("change", () => {
+      refreshGoalPreview();
+      refreshCalcButtonState();
+    });
+
+    function refreshCalcButtonState(){
+      const ok = Boolean(state.goal && state.activity && state.goalWeightKg && state.durationDays >= 7);
+      calcBtn.disabled = !ok;
+    }
+
+    function refreshGoalPreview(){
+      const gw = parseMaybe(goalWeightEl.value);
+      const dVal = parseMaybe(durationValEl.value);
+      const unit = durationUnitEl.value;
+
+      if (!gw || !dVal){
+        deltaPill.textContent = "体重変化：—";
+        ratePill.textContent = "1週間あたり：—";
+        rateWarn.style.display = "none";
+        state.goalWeightKg = gw ? gw : null;
+        state.durationDays = 0;
+        return;
+      }
+
+      const days = unit === "months" ? Math.round(dVal * 30.44) : Math.round(dVal * 7);
+      state.durationDays = days;
+
+      const delta = gw - state.weightKg; // +: gain, -: lose
+      const perWeek = (delta / days) * 7;
+
+      deltaPill.textContent = `体重変化：${fmtSigned(delta)} kg`;
+      ratePill.textContent = `1週間あたり：${fmtSigned(perWeek)} kg`;
+
+      const bw = Math.max(1, state.weightKg);
+      const pctPerWeek = Math.abs(perWeek) / bw * 100;
+
+      let msg = "";
+      if (delta < 0){ // lose
+        if (pctPerWeek > 1.0) msg = "ペースが速めです。筋肉が落ちやすくなる可能性があります。期間を伸ばすか、目標体重を調整してください。";
+      } else if (delta > 0){ // gain
+        // 0.5kg/月 ≒ 0.125kg/週 を「理想の中心」にして、目安としては 0.5%/週を超えると警告
+        if (pctPerWeek > 0.5) msg = "ペースが速めです。脂肪が増えすぎやすくなります。期間を伸ばすか、目標体重を調整してください。";
+      }
+
+      if (msg){
+        rateWarn.textContent = msg;
+        rateWarn.style.display = "block";
+      } else {
+        rateWarn.style.display = "none";
+      }
+    }
+
+    // =========================
+    // 目的・性別・活動量
+    // =========================
+    document.querySelectorAll(".choice[data-goal]").forEach(btn => {
+      btn.addEventListener("click", () => {
+        state.goal = btn.dataset.goal;
+        selectButtons('.choice[data-goal]', b => b.dataset.goal === state.goal);
+        showStep(2);
+      });
+    });
+
+    document.querySelectorAll(".seg-btn[data-sex]").forEach(btn => {
+      btn.addEventListener("click", () => {
+        state.sex = btn.dataset.sex;
+        selectButtons('.seg-btn[data-sex]', b => b.dataset.sex === state.sex);
+      });
+    });
+
+    document.querySelectorAll(".choice[data-activity]").forEach(btn => {
+      btn.addEventListener("click", () => {
+        state.activity = btn.dataset.activity;
+        selectButtons('.choice[data-activity]', b => b.dataset.activity === state.activity);
+        toGoalStepBtn.disabled = false;
+      });
+    });
+
+    toGoalStepBtn.addEventListener("click", () => {
+      // 維持の場合のUX：目標体重が空なら現在体重を自動セット
+      if (!goalWeightEl.value.trim()){
+        goalWeightEl.value = String(state.weightKg.toFixed(1));
+        state.goalWeightKg = state.weightKg;
+      }
+      refreshGoalPreview();
+      refreshCalcButtonState();
+      showStep(4);
+    });
+
+    // =========================
+    // 計算ロジック
+    // =========================
+    function getActivityMultiplier(key){
+      const map = { light: 1.375, moderate: 1.55, very: 1.725, extra: 1.9 };
+      return map[key] ?? 1.55;
+    }
+
+    // Mifflin-St Jeor (metric)
+    function calcBMR({sex, age, heightCm, weightKg}){
+      if(sex === "male") return 10*weightKg + 6.25*heightCm - 5*age + 5;
+      return 10*weightKg + 6.25*heightCm - 5*age - 161;
+    }
+
+    function baseProteinPerKg(goal){
+      if (goal === "lose") return 2.0;
+      if (goal === "gain") return 1.8;
+      return 1.8;
+    }
+
+    // 体組成が分かる場合の微調整（任意）
+    function adjustProteinPerKgIfBodyComp(goal, sex, bwKg, fatKg, targetCals){
+      let ppk = baseProteinPerKg(goal);
+      if (fatKg == null) return ppk;
+
+      const lbm = Math.max(1, bwKg - fatKg);
+      const bfPct = (fatKg / Math.max(1, bwKg)) * 100;
+      const kcalPerKgLBM = targetCals / lbm;
+
+      if (goal === "lose"){
+        const lowBf = (sex === "male" && bfPct < 15) || (sex === "female" && bfPct < 23);
+        const lowCals = kcalPerKgLBM < 25;
+        if (lowBf || lowCals) ppk += 0.2;
+      }
+      return clampFloat(ppk, 1.4, 2.4, ppk);
+    }
+
+    function fatPercent(goal){
+      if (goal === "lose") return 0.20;
+      if (goal === "gain") return 0.25;
+      return 0.25;
+    }
+
+    // =========================
+    // 計算実行 → ローディング → 情報入力 → 結果
+    // =========================
+    calcBtn.addEventListener("click", () => {
+      const bw = state.weightKg;
+      const gw = state.goalWeightKg;
+      const days = state.durationDays;
+
+      if (!state.goal || !state.activity || !gw || !days || days < 7) return;
+
+      const bmr = calcBMR({ sex: state.sex, age: state.age, heightCm: state.heightCm, weightKg: bw });
+      const tdee = bmr * getActivityMultiplier(state.activity);
+
+      const deltaKg = gw - bw;
+      const requiredDailyDelta = (deltaKg * KCAL_PER_KG) / days;
+      const calTargetRaw = tdee + requiredDailyDelta;
+
+      const bfPct = (state.fatKg != null) ? (state.fatKg / Math.max(1, bw) * 100) : null;
+
+      let ppk = baseProteinPerKg(state.goal);
+      ppk = adjustProteinPerKgIfBodyComp(state.goal, state.sex, bw, state.fatKg, calTargetRaw);
+      let proteinG = bw * ppk;
+
+      let fatKcal = calTargetRaw * fatPercent(state.goal);
+      let fatG = fatKcal / 9;
+
+      fatG = Math.max(fatG, bw * 0.6);
+      fatKcal = fatG * 9;
+
+      const proteinKcal = proteinG * 4;
+
+      let calTarget = calTargetRaw;
+      let carbKcal = calTarget - (proteinKcal + fatKcal);
+
+      const minCarbG = 50;
+      const minCarbKcal = minCarbG * 4;
+
+      if (carbKcal < minCarbKcal){
+        const minFatG = bw * 0.6;
+        const needKcal = proteinKcal + minCarbKcal + (minFatG * 9);
+
+        if (calTarget < needKcal){
+          calTarget = needKcal;
+        }
+
+        fatG = minFatG;
+        carbKcal = calTarget - (proteinKcal + fatG * 9);
+      }
+
+      let carbG = Math.max(0, carbKcal / 4);
+
+      const result = {
+        calories: Math.round(calTarget),
+        tdee: Math.round(tdee),
+        protein: Math.round(proteinG),
+        fat: Math.round(fatG),
+        carbs: Math.round(carbG),
+        requiredDailyDelta: Math.round(requiredDailyDelta),
+        bfPct: bfPct,
+        ppk: Number(ppk.toFixed(1)),
+      };
+      state.lastResult = result;
+
+      // ローディング（約2秒）
+      showStep(5);
+      window.setTimeout(() => {
+        showStep(6);
+      }, 2000);
+    });
+
+    // =========================
+    // PDF（印刷→PDF保存）
+    // =========================
+    pdfBtn.addEventListener("click", () => {
+      window.print();
+    });
+
+    // =========================
+    // Brevoへ送信（安全なプロキシ経由）
+    // =========================
+    const leadForm = document.getElementById("leadForm");
+    const formMsg = document.getElementById("formMsg");
+    const leadSubmitBtn = document.getElementById("leadSubmitBtn");
+
+    leadForm.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      formMsg.textContent = "";
+
+      const consent = document.getElementById("consent").checked;
+      if (!consent){
+        formMsg.textContent = "同意チェックを入れてください。";
+        return;
+      }
+      if (!state.lastResult){
+        formMsg.textContent = "計算結果が見つかりません。もう一度やり直してください。";
+        return;
+      }
+      if (!BREVO_PROXY_ENDPOINT_URL || BREVO_PROXY_ENDPOINT_URL.includes("PASTE_")){
+        formMsg.textContent = "送信先URLが未設定です。BREVO_PROXY_ENDPOINT_URL を設定してください。";
+        return;
+      }
+
+      leadSubmitBtn.disabled = true;
+
+      const payload = {
+        timestamp: new Date().toISOString(),
+        firstName: document.getElementById("firstName").value || "",
+        lastName: document.getElementById("lastName").value || "",
+        email: document.getElementById("email").value || "",
+
+        // ここから下は「メール本文の差し込み用」属性としてBrevoに保存（ユーザーには見えない）
+        goal: state.goal || "",
+        sex: state.sex || "",
+        age: String(state.age || ""),
+        height_cm: String(state.heightCm || ""),
+        weight_kg: String(state.weightKg || ""),
+        fat_kg: state.fatKg == null ? "" : String(state.fatKg),
+        activity: state.activity || "",
+        goal_weight_kg: String(state.goalWeightKg || ""),
+        duration_days: String(state.durationDays || ""),
+
+        calories_target_kcal: String(state.lastResult.calories),
+        tdee_estimate_kcal: String(state.lastResult.tdee),
+        protein_g: String(state.lastResult.protein),
+        fat_g: String(state.lastResult.fat),
+        carbs_g: String(state.lastResult.carbs),
+        required_daily_delta_kcal: String(state.lastResult.requiredDailyDelta),
+      };
+
+      try{
+        const res = await fetch(BREVO_PROXY_ENDPOINT_URL, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload)
+        });
+
+        if (!res.ok){
+          const t = await res.text().catch(()=> "");
+          throw new Error(`送信に失敗しました（${res.status}） ${t}`);
+        }
+
+        // 結果を表示
+        renderResults();
+        showStep(7);
+      }catch(err){
+        formMsg.textContent = String(err?.message || err || "送信に失敗しました。");
+      }finally{
+        leadSubmitBtn.disabled = false;
+      }
+    });
+
+    function renderResults(){
+      const bw = state.weightKg;
+      const r = state.lastResult;
+
+      calOut.textContent = String(r.calories);
+      pOut.textContent = String(r.protein);
+      fOut.textContent = String(r.fat);
+      cOut.textContent = String(r.carbs);
+
+      bwPill.textContent = `体重：${bw.toFixed(1)} kg`;
+      bfPill.textContent = (r.bfPct == null) ? "体脂肪率：—" : `体脂肪率：${r.bfPct.toFixed(1)}%`;
+      tdeePill.textContent = `維持カロリー：${r.tdee} kcal（推定）`;
+      reqAdjPill.textContent = `必要な日次差：${fmtSigned(r.requiredDailyDelta)} kcal/日`;
+
+      // 警告（極端な差/低カロリー）
+      calWarn.style.display = "none";
+      calWarn.textContent = "";
+
+      const absDaily = Math.abs(r.requiredDailyDelta);
+      const pctTdee = absDaily / Math.max(1, r.tdee) * 100;
+
+      const warnMsgs = [];
+      if (absDaily > 1000 || pctTdee > 30){
+        warnMsgs.push("設定がかなり攻めています。期間を伸ばすか、目標体重を調整するのを推奨します。");
+      }
+      if (state.sex === "male" && r.calories < 1500) warnMsgs.push("目標カロリーが低めです（男性で1500kcal未満）。体調やパフォーマンス低下に注意してください。");
+      if (state.sex === "female" && r.calories < 1200) warnMsgs.push("目標カロリーが低めです（女性で1200kcal未満）。体調やパフォーマンス低下に注意してください。");
+
+      if (warnMsgs.length){
+        calWarn.textContent = warnMsgs.join(" ");
+        calWarn.style.display = "block";
+      }
+    }
+
+    // =========================
+    // 最初から
+    // =========================
+    function hardRestart(){
+      window.location.reload();
+    }
+    restartBtn.addEventListener("click", hardRestart);
+    restart6Btn.addEventListener("click", hardRestart);
+
+    // =========================
+    // 小物
+    // =========================
+    function clampInt(v, min, max, fallback){
+      const n = Number(v);
+      if (!Number.isFinite(n)) return fallback;
+      return Math.max(min, Math.min(max, Math.round(n)));
+    }
+    function clampFloat(v, min, max, fallback){
+      const n = Number(v);
+      if (!Number.isFinite(n)) return fallback;
+      return Math.max(min, Math.min(max, n));
+    }
+    function parseMaybe(v){
+      const n = Number(v);
+      return Number.isFinite(n) && n > 0 ? n : null;
+    }
+    function fmtSigned(n){
+      const val = (typeof n === "number") ? n : Number(n);
+      if (!Number.isFinite(val)) return "—";
+      const s = Math.round(val * 10) / 10;
+      return (s > 0 ? "+" : "") + s.toString();
+    }
+
+    // 初期化
+    selectButtons('.seg-btn[data-sex]', b => b.dataset.sex === state.sex);
+    refreshGoalPreview();
+  </script>
+</body>
+</html>
